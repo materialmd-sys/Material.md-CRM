@@ -261,6 +261,10 @@
         <span id="nav-tasks">Задачи</span>
         <span class="sb-badge amber" id="sb-tasks-count">0</span>
       </div>
+      <div class="sb-item" onclick="nav('summary')">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span id="nav-summary">Сводка дня</span>
+      </div>
     </div>
     <div class="sb-bottom">
       <div class="lang-switcher">
@@ -315,6 +319,18 @@
           <div id="expenses-summary" style="font-size:15px;font-weight:600"></div>
         </div>
         <div class="table-wrap"><table><thead><tr><th>Проект</th><th>Статья</th><th>Поставщик</th><th>Тип</th><th>Дата</th><th>Сумма €</th><th>Оплачено</th><th>Документ</th><th></th></tr></thead><tbody id="expenses-tbody"></tbody></table></div>
+      </div>
+      <div class="panel" id="panel-summary">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+          <input type="date" id="summary-date" style="font-size:13px;padding:6px 10px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface)" onchange="renderSummary()">
+          <select id="summary-manager" style="font-size:13px;padding:6px 10px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface)" onchange="renderSummary()">
+            <option value="">Все менеджеры</option>
+            <option>Денис</option><option>Ирина Безнос</option><option>Оксана</option>
+            <option>Ирина Ганган</option><option>Ирина Негру</option><option>Игорь</option><option>Саша</option>
+          </select>
+          <button class="btn btn-primary btn-sm" onclick="openActivityModal()">+ Активность</button>
+        </div>
+        <div id="summary-content"></div>
       </div>
       <div class="panel" id="panel-tasks">
         <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px">
@@ -494,6 +510,48 @@
       <button class="btn btn-danger" id="btn-delete-task" style="display:none;margin-right:auto" onclick="deleteTask()">Удалить</button>
       <button class="btn" onclick="closeModal('modal-task')">Отмена</button>
       <button class="btn btn-primary" onclick="saveTask()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
+<div class="modal-overlay" id="modal-activity">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header"><div class="modal-title">Активность</div><button class="modal-close" onclick="closeModal('modal-activity')">×</button></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <label class="form-label">Тип</label>
+        <select id="act-type" class="form-select">
+          <option value="call">📞 Звонок</option>
+          <option value="meet">🤝 Встреча</option>
+          <option value="kp">📋 Отправлено КП</option>
+          <option value="design">🎨 Встреча с дизайнером</option>
+          <option value="arch">🏗 Встреча с архитектором</option>
+          <option value="pres">💼 Презентация</option>
+          <option value="other">📌 Другое</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Контакт / Компания (необязательно)</label>
+        <input id="act-contact" class="form-input" placeholder="Имя, компания или архитектор">
+      </div>
+      <div class="form-row">
+        <label class="form-label">Проект (необязательно)</label>
+        <select id="act-project" class="form-select">
+          <option value="">— без проекта —</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Комментарий (необязательно)</label>
+        <textarea id="act-note" class="form-input" rows="2" placeholder="Что обсудили, договорились..."></textarea>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Дата</label>
+        <input id="act-date" type="date" class="form-input">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-activity')">Отмена</button>
+      <button class="btn btn-primary" onclick="saveActivity()">Сохранить</button>
     </div>
   </div>
 </div>
@@ -819,6 +877,7 @@ function getFileUrl(path) {
 let projects=[], clients=[], expenses=[], tasks=[], documents=[], projectAccess=[];
 let editingId=null, currentPage='dashboard', taskFilter='all';
 let pendingFiles=[], pendingExpFile=null;
+let activities=[];
 
 // ── HELPERS ───────────────────────────────────────────────────────────────────
 const DIR_L = () => ({floor:t('d_floor'),ceil:t('d_ceil'),facade:t('d_facade')});
@@ -879,12 +938,13 @@ async function loadAll() {
     if(currentUser?.role === 'manager') {
       projQuery = `manager=eq.${encodeURIComponent(currentUser.name)}`;
     }
-    [projects, clients, expenses, tasks, documents] = await Promise.all([
+    [projects, clients, expenses, tasks, documents, activities] = await Promise.all([
       api.get('projects', projQuery),
       api.get('clients'),
       api.get('expenses'),
       api.get('tasks'),
       api.get('documents'),
+      api.get('activities').catch(()=>[]),
     ]);
     updateBadges(); renderPage(currentPage);
   } catch(e) {
@@ -907,15 +967,16 @@ function nav(page) {
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
   document.getElementById('panel-'+page).classList.add('active');
   document.querySelectorAll('.sb-item').forEach(i=>i.classList.remove('active'));
-  ['dashboard','pipeline','clients','expenses','tasks'].forEach((p,i)=>{ if(p===page) document.querySelectorAll('.sb-item')[i].classList.add('active'); });
+  ['dashboard','pipeline','clients','expenses','tasks','summary'].forEach((p,i)=>{ if(p===page) document.querySelectorAll('.sb-item')[i].classList.add('active'); });
   currentPage=page;
-  const titles={dashboard:t('dashboard_title'),pipeline:t('pipeline_title'),clients:t('clients_title'),expenses:t('expenses_title'),tasks:t('tasks_title')};
+  const titles={dashboard:t('dashboard_title'),pipeline:t('pipeline_title'),clients:t('clients_title'),expenses:t('expenses_title'),tasks:t('tasks_title'),summary:'Сводка дня'};
   document.getElementById('page-title').textContent=titles[page]||page;
   const actions={
     pipeline:`<button class="btn btn-primary" onclick="openProjectModal()">${t('new_project')}</button>`,
     clients: `<button class="btn btn-primary" onclick="openClientModal()">${t('new_client')}</button>`,
     expenses:`<button class="btn btn-primary" onclick="openExpenseModal()">${t('new_expense')}</button>`,
     tasks:   `<button class="btn btn-primary" onclick="openTaskModal()">${t('new_task')}</button>`,
+    summary: `<button class="btn btn-primary" onclick="openActivityModal()">+ Активность</button>`,
   };
   document.getElementById('topbar-actions').innerHTML=actions[page]||'';
   applyLang();
@@ -928,6 +989,12 @@ function renderPage(page) {
   if(page==='clients')   renderClients();
   if(page==='expenses')  renderExpenses();
   if(page==='tasks')     renderTasks();
+  if(page==='summary')   { initSummaryDate(); renderSummary(); }
+}
+
+function initSummaryDate() {
+  const el = document.getElementById('summary-date');
+  if(el && !el.value) el.value = new Date().toISOString().slice(0,10);
 }
 
 // ── DASHBOARD ─────────────────────────────────────────────────────────────────
@@ -1330,6 +1397,124 @@ async function saveTask(){
 }
 async function toggleTask(id){const t=tasks.find(x=>x.id===id);if(!t)return;try{await api.update('tasks',id,{done:!t.done});await loadAll();}catch(e){toast('Ошибка',false);}}
 async function deleteTask(){if(!confirm('Удалить?'))return;try{await api.delete('tasks',editingId);toast('Удалена');closeModal('modal-task');await loadAll();}catch(e){toast('Ошибка',false);}}
+
+// ── SUMMARY ───────────────────────────────────────────────────────────────────
+const ACT_L = {call:'📞 Звонок',meet:'🤝 Встреча',kp:'📋 КП',design:'🎨 Дизайнер',arch:'🏗 Архитектор',pres:'💼 Презентация',other:'📌 Другое'};
+
+function renderSummary() {
+  const dateEl = document.getElementById('summary-date');
+  const manEl  = document.getElementById('summary-manager');
+  const day    = dateEl?.value || '';
+  const manFilter = manEl?.value || '';
+
+  const members = manFilter ? [manFilter] :
+    ['Денис','Ирина Безнос','Оксана','Ирина Ганган','Ирина Негру','Игорь','Саша'];
+
+  function sameDayProject(p) {
+    if(!day) return true;
+    return (p.created_at||'').startsWith(day) || (p.updated_at||'').startsWith(day);
+  }
+  function sameDayTask(tk) {
+    if(!day) return true;
+    return (tk.created_at||'').startsWith(day) || (tk.updated_at||'').startsWith(day) ||
+           (tk.done_at||'').startsWith(day);
+  }
+  function sameDayExp(e) {
+    if(!day) return true;
+    return (e.created_at||'').startsWith(day) || (e.date||'').startsWith(day);
+  }
+  function sameDayAct(a) {
+    if(!day) return true;
+    return (a.date||'').startsWith(day) || (a.created_at||'').startsWith(day);
+  }
+
+  const html = members.map(mgr => {
+    const myProj   = projects.filter(p => p.manager === mgr);
+    const newProj  = myProj.filter(p => sameDayProject(p) && p.status === 'new');
+    const movedP   = myProj.filter(p => sameDayProject(p) && p.status !== 'new');
+    const myTasks  = tasks.filter(t => t.owner === mgr);
+    const doneTasks= myTasks.filter(t => t.done && sameDayTask(t));
+    const overdue  = myTasks.filter(t => !t.done && t.due_date && t.due_date < (day || new Date().toISOString().slice(0,10)));
+    const myExp    = expenses.filter(e => sameDayExp(e) && myProj.some(p=>p.id===e.project_id));
+    const myActs   = activities.filter(a => a.manager === mgr && sameDayAct(a));
+    const totalInWonka = myProj.filter(p=>!['completed','lost'].includes(p.status)).length;
+
+    return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px 20px;margin-bottom:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <div style="font-size:15px;font-weight:600">${mgr}</div>
+        <div style="font-size:12px;color:var(--text3)">В воронке: <b>${totalInWonka}</b></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:12px">
+        <div style="background:var(--accent-lt);border-radius:var(--r);padding:10px 12px">
+          <div style="font-size:18px;font-weight:700;color:var(--accent)">${newProj.length}</div>
+          <div style="font-size:11px;color:var(--text2)">Новых заявок</div>
+        </div>
+        <div style="background:var(--green-lt);border-radius:var(--r);padding:10px 12px">
+          <div style="font-size:18px;font-weight:700;color:var(--green)">${movedP.length}</div>
+          <div style="font-size:11px;color:var(--text2)">Движений по воронке</div>
+        </div>
+        <div style="background:var(--green-lt);border-radius:var(--r);padding:10px 12px">
+          <div style="font-size:18px;font-weight:700;color:var(--green)">${doneTasks.length}</div>
+          <div style="font-size:11px;color:var(--text2)">Задач закрыто</div>
+        </div>
+        <div style="background:${overdue.length?'var(--red-lt)':'var(--border)'};border-radius:var(--r);padding:10px 12px">
+          <div style="font-size:18px;font-weight:700;color:${overdue.length?'var(--red)':'var(--text3)'}">${overdue.length}</div>
+          <div style="font-size:11px;color:var(--text2)">Просрочено задач</div>
+        </div>
+        <div style="background:var(--amber-lt);border-radius:var(--r);padding:10px 12px">
+          <div style="font-size:18px;font-weight:700;color:var(--amber)">${myExp.length}</div>
+          <div style="font-size:11px;color:var(--text2)">Расходов внесено</div>
+        </div>
+        <div style="background:var(--purple-lt);border-radius:var(--r);padding:10px 12px">
+          <div style="font-size:18px;font-weight:700;color:var(--purple)">${myActs.length}</div>
+          <div style="font-size:11px;color:var(--text2)">Активностей</div>
+        </div>
+      </div>
+      ${myActs.length ? `<div style="font-size:12px;color:var(--text2);font-weight:500;margin-bottom:6px">Активности:</div>
+      ${myActs.map(a=>`<div style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-top:1px solid var(--border);font-size:12px">
+        <span>${ACT_L[a.type]||a.type}</span>
+        ${a.contact?`<span style="color:var(--text2)">${a.contact}</span>`:''}
+        ${a.project_id?`<span style="color:var(--accent)">${projects.find(p=>p.id==a.project_id)?.name||''}</span>`:''}
+        ${a.note?`<span style="color:var(--text3)">— ${a.note}</span>`:''}
+      </div>`).join('')}` : ''}
+    </div>`;
+  }).join('');
+
+  document.getElementById('summary-content').innerHTML = html || '<div style="color:var(--text3);padding:20px">Нет данных</div>';
+}
+
+function openActivityModal() {
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('act-date').value = today;
+  document.getElementById('act-type').value = 'call';
+  document.getElementById('act-contact').value = '';
+  document.getElementById('act-note').value = '';
+  const sel = document.getElementById('act-project');
+  sel.innerHTML = '<option value="">— без проекта —</option>' +
+    [...projects].sort((a,b)=>a.name.localeCompare(b.name,'ru'))
+      .map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  openModal('modal-activity');
+}
+
+async function saveActivity() {
+  const data = {
+    manager: currentUser.name,
+    type:    document.getElementById('act-type').value,
+    contact: document.getElementById('act-contact').value.trim(),
+    project_id: document.getElementById('act-project').value || null,
+    note:    document.getElementById('act-note').value.trim(),
+    date:    document.getElementById('act-date').value,
+  };
+  try {
+    await api.insert('activities', data);
+    toast('Активность сохранена');
+    closeModal('modal-activity');
+    await loadAll();
+    if(currentPage==='summary') renderSummary();
+  } catch(e) {
+    toast('Ошибка: '+e.message, false);
+  }
+}
 
 // ── UTILS ─────────────────────────────────────────────────────────────────────
 function renderProjectTasks(pid) {
