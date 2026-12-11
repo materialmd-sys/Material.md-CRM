@@ -32,6 +32,10 @@
   .sb-badge.amber{background:var(--amber)}
   .sb-section{font-size:10px;font-weight:600;color:var(--text3);letter-spacing:.08em;text-transform:uppercase;padding:16px 16px 4px}
   .sb-bottom{padding:12px 16px;border-top:1px solid var(--border);font-size:12px;color:var(--text3)}
+  .lang-switcher{display:flex;gap:4px;margin-bottom:8px}
+  .lang-btn{padding:3px 10px;border-radius:var(--r);font-size:12px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:transparent;color:var(--text2);transition:all .1s}
+  .lang-btn.active{background:var(--accent);color:#fff;border-color:var(--accent)}
+  .lang-btn:hover:not(.active){background:var(--bg)}
   .tb-title{font-size:16px;font-weight:600}
   .tb-actions{display:flex;gap:8px;align-items:center}
   .btn{display:inline-flex;align-items:center;gap:6px;padding:7px 14px;border-radius:var(--r);font-size:13px;font-weight:500;cursor:pointer;border:1px solid var(--border);background:var(--surface);color:var(--text);transition:all .1s;white-space:nowrap}
@@ -80,6 +84,8 @@
   .kanban-col-count{font-size:11px;background:var(--border);color:var(--text2);padding:1px 7px;border-radius:99px}
   .kanban-card{background:var(--surface);border-radius:var(--r);border:1px solid var(--border);padding:10px 12px;margin-bottom:7px;cursor:pointer;transition:box-shadow .12s,border-color .12s}
   .kanban-card:hover{box-shadow:var(--shadow);border-color:var(--border2)}
+  .kanban-card.dragging{opacity:.4;transform:scale(.97)}
+  .kanban-col.drag-over{background:var(--accent-lt);border-color:var(--accent);border-style:dashed}
   .kc-name{font-size:13px;font-weight:500;margin-bottom:4px}
   .kc-client{font-size:11px;color:var(--text3);margin-bottom:5px}
   .kc-meta{display:flex;align-items:center;justify-content:space-between}
@@ -114,8 +120,8 @@
   .status{display:inline-block;font-size:11px;font-weight:500;padding:2px 8px;border-radius:99px}
   .s-new{background:var(--accent-lt);color:var(--accent)}.s-qual{background:#FEF9C3;color:#7A6000}
   .s-kp{background:var(--purple-lt);color:var(--purple)}.s-neg{background:var(--amber-lt);color:var(--amber)}
-  .s-work{background:var(--green-lt);color:var(--green)}.s-done{background:#E8F5E9;color:#1B5E20}
-  .s-lost{background:var(--red-lt);color:var(--red)}
+  .s-done{background:#E8F5E9;color:#1B5E20}.s-work{background:var(--green-lt);color:var(--green)}
+  .s-completed{background:#E3F2FD;color:#1565C0}.s-lost{background:var(--red-lt);color:var(--red)}
 
   /* MODAL */
   .modal-overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);z-index:100;display:none;align-items:center;justify-content:center;padding:20px}
@@ -148,6 +154,13 @@
   .task-priority-high{border-left:3px solid var(--red)}
   .task-priority-medium{border-left:3px solid var(--amber)}
   .task-priority-low{border-left:3px solid var(--border2)}
+  .task-overdue .task-title{color:var(--red)!important}
+  .task-overdue{border-left-color:var(--red)!important;background:var(--red-lt)!important}
+  .task-urgent{border-left-color:var(--amber)!important;background:var(--amber-lt)!important}
+  .deadline-badge{display:inline-block;font-size:10px;font-weight:500;padding:1px 6px;border-radius:99px;margin-left:6px}
+  .dl-overdue{background:var(--red-lt);color:var(--red)}
+  .dl-today{background:#FEF9C3;color:#7A6000}
+  .dl-soon{background:var(--amber-lt);color:var(--amber)}
   .priority-high{color:var(--red);font-weight:600}.priority-medium{color:var(--amber);font-weight:600}
 
   /* DOCUMENTS */
@@ -195,17 +208,20 @@
 <div id="login-screen">
   <div class="login-box">
     <div class="login-logo">Material.md CRM</div>
-    <div class="login-sub">Введи своё имя и пароль команды</div>
+    <div class="login-sub" id="login-sub-text">Введи свой логин и личный пароль</div>
+    <div style="font-size:11px;color:var(--text3);margin-bottom:14px;line-height:1.6">
+      Логины: <b>denis</b>, <b>irina_b</b>, <b>oksana</b>, <b>irina_g</b>, <b>irina_n</b>, <b>igor</b>, <b>sasha</b>
+    </div>
     <div class="login-tabs" style="display:none">
       <button class="login-tab active" onclick="setAuthTab('login',this)">Войти</button>
       <button class="login-tab" onclick="setAuthTab('signup',this)">Регистрация</button>
     </div>
     <div class="form-group mb12">
-      <label>Твоё имя</label>
-      <input id="auth-email" type="text" placeholder="Денис / Оксана / Игорь...">
+      <label id="login-name-label">Логин</label>
+      <input id="auth-email" type="text" placeholder="denis / oksana / igor...">
     </div>
     <div class="form-group">
-      <label>Пароль</label>
+      <label id="login-pass-label">Пароль</label>
       <input id="auth-pass" type="password" placeholder="••••••••">
     </div>
     <div class="login-err" id="auth-err"></div>
@@ -219,36 +235,45 @@
   <div id="sidebar">
     <div class="sb-logo">
       <div class="sb-logo-text">Material.md</div>
-      <div class="sb-logo-sub">CRM · Общая база команды</div>
+      <div class="sb-logo-sub" id="sb-subtitle">CRM · Общая база команды</div>
     </div>
     <div class="sb-nav">
       <div class="sb-section">Главное</div>
       <div class="sb-item active" onclick="nav('dashboard')">
         <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg>
-        Дашборд
+        <span id="nav-dashboard">Дашборд</span>
       </div>
       <div class="sb-item" onclick="nav('pipeline')">
         <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M9 3H5a2 2 0 00-2 2v4m6-6h10a2 2 0 012 2v4M9 3v18m0 0h10a2 2 0 002-2v-4M9 21H5a2 2 0 01-2-2v-4m0 0h18"/></svg>
-        Воронка
+        <span id="nav-pipeline">Воронка</span>
         <span class="sb-badge" id="sb-pipeline-count">0</span>
       </div>
       <div class="sb-item" onclick="nav('clients')">
         <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M17 21v-2a4 4 0 00-4-4H5a4 4 0 00-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M23 21v-2a4 4 0 00-3-3.87M16 3.13a4 4 0 010 7.75"/></svg>
-        Клиенты
+        <span id="nav-clients">Клиенты</span>
       </div>
       <div class="sb-item" onclick="nav('expenses')">
         <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 00-2 2v16a2 2 0 002 2h12a2 2 0 002-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
-        Расходы
+        <span id="nav-expenses">Расходы</span>
       </div>
       <div class="sb-item" onclick="nav('tasks')">
         <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><polyline points="9 11 12 14 22 4"/><path d="M21 12v7a2 2 0 01-2 2H5a2 2 0 01-2-2V5a2 2 0 012-2h11"/></svg>
-        Задачи
+        <span id="nav-tasks">Задачи</span>
         <span class="sb-badge amber" id="sb-tasks-count">0</span>
+      </div>
+      <div class="sb-item" onclick="nav('summary')">
+        <svg width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="18" rx="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        <span id="nav-summary">Сводка дня</span>
       </div>
     </div>
     <div class="sb-bottom">
+      <div class="lang-switcher">
+        <button class="lang-btn active" data-lang="ru" onclick="setLang('ru')">RU</button>
+        <button class="lang-btn" data-lang="ro" onclick="setLang('ro')">RO</button>
+      </div>
       <div style="font-weight:500;color:var(--text);font-size:13px" id="sb-user-email">—</div>
-      <div style="margin-top:4px"><button class="btn btn-sm" onclick="doLogout()" style="font-size:11px;padding:3px 8px">Выйти</button></div>
+      <div style="margin-top:4px"><button class="btn btn-sm" onclick="doLogout()" id="nav-logout" style="font-size:11px;padding:3px 8px">Выйти</button></div>
+      <div style="margin-top:4px;font-size:11px;color:var(--green)" id="nav-connected">● Подключено к Supabase</div>
     </div>
   </div>
 
@@ -270,9 +295,16 @@
         <div class="table-wrap"><table><thead><tr><th>Проект</th><th>Клиент</th><th>Направление</th><th>Бюджет</th><th>Факт расходов</th><th>Статус</th></tr></thead><tbody id="dash-recent"></tbody></table></div>
       </div>
       <div class="panel" id="panel-pipeline">
-        <div class="tabs-wrap">
-          <div class="tab-btn active" onclick="setPipelineView('kanban',this)">Воронка</div>
-          <div class="tab-btn" onclick="setPipelineView('table',this)">Таблица</div>
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+          <div class="tabs-wrap" style="margin-bottom:0">
+            <div class="tab-btn active" onclick="setPipelineView('kanban',this)">Воронка</div>
+            <div class="tab-btn" onclick="setPipelineView('table',this)">Таблица</div>
+          </div>
+          <select id="pipeline-manager-filter" onchange="renderPage('pipeline')" style="font-size:13px;padding:6px 10px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface);max-width:180px">
+            <option value="">Все менеджеры</option>
+            <option>Денис</option><option>Ирина Безнос</option><option>Оксана</option>
+            <option>Ирина Ганган</option><option>Ирина Негру</option><option>Игорь</option><option>Саша</option>
+          </select>
         </div>
         <div id="kanban-view"><div class="kanban" id="kanban-board"></div></div>
         <div id="table-view" style="display:none">
@@ -288,12 +320,33 @@
         </div>
         <div class="table-wrap"><table><thead><tr><th>Проект</th><th>Статья</th><th>Поставщик</th><th>Тип</th><th>Дата</th><th>Сумма €</th><th>Оплачено</th><th>Документ</th><th></th></tr></thead><tbody id="expenses-tbody"></tbody></table></div>
       </div>
-      <div class="panel" id="panel-tasks">
-        <div class="tabs-wrap">
-          <div class="tab-btn active" onclick="setTaskFilter('all',this)">Все</div>
-          <div class="tab-btn" onclick="setTaskFilter('open',this)">Открытые</div>
-          <div class="tab-btn" onclick="setTaskFilter('high',this)">Срочные</div>
+      <div class="panel" id="panel-summary">
+        <div style="display:flex;align-items:center;gap:12px;margin-bottom:20px;flex-wrap:wrap">
+          <input type="date" id="summary-date" style="font-size:13px;padding:6px 10px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface)" onchange="renderSummary()">
+          <select id="summary-manager" style="font-size:13px;padding:6px 10px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface)" onchange="renderSummary()">
+            <option value="">Все менеджеры</option>
+            <option>Денис</option><option>Ирина Безнос</option><option>Оксана</option>
+            <option>Ирина Ганган</option><option>Ирина Негру</option><option>Игорь</option><option>Саша</option>
+          </select>
+          <button class="btn btn-primary btn-sm" onclick="openActivityModal()">+ Активность</button>
         </div>
+        <div id="summary-content"></div>
+      </div>
+      <div class="panel" id="panel-tasks">
+        <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:16px;flex-wrap:wrap;gap:10px">
+          <div class="tabs-wrap" style="margin-bottom:0">
+            <div class="tab-btn active" onclick="setTaskFilter('all',this)">Все</div>
+            <div class="tab-btn" onclick="setTaskFilter('open',this)">Открытые</div>
+            <div class="tab-btn" onclick="setTaskFilter('high',this)">Срочные</div>
+            <div class="tab-btn" onclick="setTaskFilter('report',this)">По сотрудникам</div>
+          </div>
+          <select id="owner-filter" onchange="renderTasks()" style="font-size:13px;padding:6px 10px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface);max-width:160px">
+            <option value="">Все сотрудники</option>
+            <option>Денис</option><option>Ирина Безнос</option><option>Оксана</option>
+            <option>Ирина Ганган</option><option>Ирина Негру</option><option>Игорь</option><option>Саша</option>
+          </select>
+        </div>
+        <div id="employee-report" style="display:none"></div>
         <div id="tasks-list"></div>
       </div>
     </div>
@@ -318,9 +371,9 @@
       </div>
       <div class="form-row">
         <div class="form-group"><label>Менеджер</label>
-          <select id="p-manager"><option>Оксана</option><option>Ирина М.</option><option>Денис</option><option>Игорь</option></select></div>
+          <select id="p-manager"><option>Оксана</option><option>Ирина Ганган</option><option>Ирина Негру</option><option>Игорь</option><option>Денис</option><option>Саша</option></select></div>
         <div class="form-group"><label>Статус</label>
-          <select id="p-status"><option value="new">Новая заявка</option><option value="qual">Квалификация</option><option value="kp">КП / замер</option><option value="neg">Переговоры</option><option value="work">В работе</option><option value="done">Выиграно</option><option value="lost">Проигрыш</option></select></div>
+          <select id="p-status"><option value="new">Новая заявка</option><option value="qual">Квалификация</option><option value="kp">КП / замер</option><option value="neg">Переговоры</option><option value="done">Выиграно</option><option value="work">В работе</option><option value="completed">Завершён</option><option value="lost">Проигрыш</option></select></div>
       </div>
 
       <div class="modal-section">Финансы</div>
@@ -349,6 +402,13 @@
         </div>
         <button class="btn btn-green btn-sm mt8" onclick="addAccess()">+ Добавить доступ</button>
         <div id="access-list" style="margin-top:12px"></div>
+      </div>
+
+      <!-- TASKS IN PROJECT -->
+      <div id="project-tasks-section" style="display:none">
+        <div class="modal-section">Задачи проекта</div>
+        <div id="project-tasks-list" style="margin-bottom:10px"></div>
+        <button class="btn btn-sm btn-green" onclick="addTaskFromProject()"><i class="ti ti-plus" aria-hidden="true"></i> Новая задача</button>
       </div>
 
       <!-- DOCUMENTS SECTION -->
@@ -381,7 +441,7 @@
       </div>
       <div class="form-row">
         <div class="form-group"><label>Телефон</label><input id="c-phone"></div>
-        <div class="form-group"><label>Твоё имя</label><input id="c-email" type="email"></div>
+        <div class="form-group"><label id="login-name-label">Твоё имя</label><input id="c-email" type="email"></div>
       </div>
       <div class="form-row">
         <div class="form-group"><label>Источник</label><select id="c-source"><option>Рекомендация</option><option>Архитектор / дизайнер</option><option>Сайт</option><option>Холодный звонок</option><option>Выставка</option><option>Прочее</option></select></div>
@@ -437,7 +497,7 @@
     <div class="modal-body">
       <div class="form-group"><label>Задача *</label><input id="t-name"></div>
       <div class="form-row">
-        <div class="form-group"><label>Ответственный</label><select id="t-owner"><option>Денис</option><option>Ирина</option><option>Игорь</option><option>Оксана</option><option>Ирина М.</option><option>Саша</option></select></div>
+        <div class="form-group"><label>Ответственный</label><select id="t-owner"><option>Денис</option><option>Ирина Безнос</option><option>Оксана</option><option>Ирина Ганган</option><option>Ирина Негру</option><option>Игорь</option><option>Саша</option></select></div>
         <div class="form-group"><label>Приоритет</label><select id="t-priority"><option value="high">Высокий</option><option value="medium">Средний</option><option value="low">Низкий</option></select></div>
       </div>
       <div class="form-row">
@@ -454,11 +514,219 @@
   </div>
 </div>
 
+<div class="modal-overlay" id="modal-activity">
+  <div class="modal" style="max-width:420px">
+    <div class="modal-header"><div class="modal-title">Активность</div><button class="modal-close" onclick="closeModal('modal-activity')">×</button></div>
+    <div class="modal-body">
+      <div class="form-row">
+        <label class="form-label">Тип</label>
+        <select id="act-type" class="form-select">
+          <option value="call">📞 Звонок</option>
+          <option value="meet">🤝 Встреча</option>
+          <option value="kp">📋 Отправлено КП</option>
+          <option value="design">🎨 Встреча с дизайнером</option>
+          <option value="arch">🏗 Встреча с архитектором</option>
+          <option value="pres">💼 Презентация</option>
+          <option value="other">📌 Другое</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Контакт / Компания (необязательно)</label>
+        <input id="act-contact" class="form-input" placeholder="Имя, компания или архитектор">
+      </div>
+      <div class="form-row">
+        <label class="form-label">Проект (необязательно)</label>
+        <select id="act-project" class="form-select">
+          <option value="">— без проекта —</option>
+        </select>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Комментарий (необязательно)</label>
+        <textarea id="act-note" class="form-input" rows="2" placeholder="Что обсудили, договорились..."></textarea>
+      </div>
+      <div class="form-row">
+        <label class="form-label">Дата</label>
+        <input id="act-date" type="date" class="form-input">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn" onclick="closeModal('modal-activity')">Отмена</button>
+      <button class="btn btn-primary" onclick="saveActivity()">Сохранить</button>
+    </div>
+  </div>
+</div>
+
 <div class="toast" id="toast"></div>
 
 <script>
 const SB_URL = 'https://hqqwpfxdfkmlbnfimhrm.supabase.co';
-const SB_KEY = 'sb_publishable_J3H3SO6Z39dquwUNEydbZQ_jDYZQxfa';
+const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6ImhxcXdwZnhkZmttbGJuZmltaHJtIiwicm9sZSI6ImFub24iLCJpYXQiOjE3ODE3MDM5MjIsImV4cCI6MjA5NzI3OTkyMn0.jxAwAwipsfJNbntSHPAjPngDnqpS8YokyeGRtqNXorM';
+
+// ── TRANSLATIONS ─────────────────────────────────────────────────────────────
+let lang = localStorage.getItem('crm_lang') || 'ru';
+
+const T = {
+  ru: {
+    // Nav
+    dashboard: 'Дашборд', pipeline: 'Воронка', clients: 'Клиенты',
+    expenses: 'Расходы', tasks: 'Задачи', logout: 'Выйти',
+    // Topbar
+    pipeline_title: 'Воронка продаж', dashboard_title: 'Дашборд',
+    clients_title: 'База клиентов', expenses_title: 'Расходы по проектам',
+    tasks_title: 'Задачи команды',
+    // Buttons
+    new_project: '+ Новый проект', new_client: '+ Новый клиент',
+    new_expense: '+ Новый расход', new_task: '+ Новая задача',
+    save: 'Сохранить', cancel: 'Отмена', delete: 'Удалить', edit: 'Изм.',
+    add: '+ Добавить', open: 'Открыть',
+    // Pipeline
+    kanban_view: 'Воронка', table_view: 'Таблица',
+    // Statuses
+    s_new: 'Новая заявка', s_qual: 'Квалификация', s_kp: 'КП / замер',
+    s_neg: 'Переговоры', s_done: 'Выиграно', s_work: 'В работе', s_completed: 'Завершён', s_lost: 'Проигрыш',
+    // Directions
+    d_floor: 'Напольные', d_ceil: 'Потолки', d_facade: 'Фасады НВФ',
+    // Form labels
+    name: 'Название *', client: 'Клиент *', client_type: 'Тип клиента',
+    direction: 'Направление', manager: 'Менеджер', status: 'Статус',
+    amount: 'Сумма договора (€)', budget: 'Смета / бюджет (€)',
+    due_date: 'Дата закрытия', source: 'Источник лида', address: 'Адрес объекта',
+    note: 'Примечание', finances: 'Финансы', additional: 'Дополнительно',
+    access: 'Доступ к проекту', docs: 'Документы', project_tasks: 'Задачи проекта',
+    // Dashboard
+    active_projects: 'Проектов в воронке', active_sum: 'Сумма активных сделок',
+    total_expenses: 'Расходов всего', conversion: 'Конверсия',
+    recent_projects: 'Последние проекты',
+    // Tasks
+    all_tasks: 'Все', open_tasks: 'Открытые', urgent_tasks: 'Срочные',
+    by_employee: 'По сотрудникам', all_employees: 'Все сотрудники',
+    new_task_btn: '+ Новая задача',
+    total: 'всего', done: 'выполнено', open: 'открытых', urgent: 'срочных',
+    no_tasks: 'Нет задач', overdue: 'просрочено',
+    // Expenses
+    total_exp: 'Всего', unpaid: 'Не оплачено',
+    paid_yes: 'Да', paid_no: 'Нет',
+    // Login
+    login_sub: 'Введи своё имя и пароль команды',
+    your_name: 'Твоё имя', name_placeholder: 'Денис / Оксана / Игорь...',
+    password: 'Пароль', login_btn: 'Войти в CRM',
+    // Misc
+    no_projects: 'Нет проектов — добавь первый во вкладке «Воронка»',
+    budget_label: 'Смета', connected: '● Подключено к Supabase',
+    subtitle: 'CRM · Общая база команды',
+    owner: 'Владелец', add_access: '+ Добавить доступ',
+    no_tasks_here: 'Задач нет — добавьте первую',
+    priority_high: 'Высокий', priority_medium: 'Средний', priority_low: 'Низкий',
+    today: 'сегодня', days: 'д',
+  },
+  ro: {
+    // Nav
+    dashboard: 'Panou', pipeline: 'Pipeline', clients: 'Clienți',
+    expenses: 'Cheltuieli', tasks: 'Sarcini', logout: 'Ieșire',
+    // Topbar
+    pipeline_title: 'Pâlnia vânzărilor', dashboard_title: 'Panou de bord',
+    clients_title: 'Baza de clienți', expenses_title: 'Cheltuieli pe proiecte',
+    tasks_title: 'Sarcinile echipei',
+    // Buttons
+    new_project: '+ Proiect nou', new_client: '+ Client nou',
+    new_expense: '+ Cheltuială nouă', new_task: '+ Sarcină nouă',
+    save: 'Salvează', cancel: 'Anulează', delete: 'Șterge', edit: 'Edit.',
+    add: '+ Adaugă', open: 'Deschide',
+    // Pipeline
+    kanban_view: 'Kanban', table_view: 'Tabel',
+    // Statuses
+    s_new: 'Cerere nouă', s_qual: 'Calificare', s_kp: 'Ofertă / măsurare',
+    s_neg: 'Negocieri', s_done: 'Câștigat', s_work: 'În lucru', s_completed: 'Finalizat', s_lost: 'Pierdut',
+    // Directions
+    d_floor: 'Pardoseli', d_ceil: 'Tavane', d_facade: 'Fațade NVF',
+    // Form labels
+    name: 'Denumire *', client: 'Client *', client_type: 'Tip client',
+    direction: 'Direcție', manager: 'Manager', status: 'Status',
+    amount: 'Suma contractului (€)', budget: 'Deviz / buget (€)',
+    due_date: 'Data închiderii', source: 'Sursa lead-ului', address: 'Adresa obiectului',
+    note: 'Notă', finances: 'Finanțe', additional: 'Suplimentar',
+    access: 'Acces la proiect', docs: 'Documente', project_tasks: 'Sarcinile proiectului',
+    // Dashboard
+    active_projects: 'Proiecte active', active_sum: 'Suma tranzacțiilor active',
+    total_expenses: 'Total cheltuieli', conversion: 'Conversie',
+    recent_projects: 'Proiecte recente',
+    // Tasks
+    all_tasks: 'Toate', open_tasks: 'Deschise', urgent_tasks: 'Urgente',
+    by_employee: 'Pe angajat', all_employees: 'Toți angajații',
+    new_task_btn: '+ Sarcină nouă',
+    total: 'total', done: 'finalizate', open: 'deschise', urgent: 'urgente',
+    no_tasks: 'Fără sarcini', overdue: 'depășit',
+    // Expenses
+    total_exp: 'Total', unpaid: 'Neachitat',
+    paid_yes: 'Da', paid_no: 'Nu',
+    // Login
+    login_sub: 'Introdu numele tău și parola echipei',
+    your_name: 'Numele tău', name_placeholder: 'Denis / Oxana / Igor...',
+    password: 'Parolă', login_btn: 'Intră în CRM',
+    // Misc
+    no_projects: 'Fără proiecte — adaugă primul în secțiunea «Pipeline»',
+    budget_label: 'Deviz', connected: '● Conectat la Supabase',
+    subtitle: 'CRM · Baza comună a echipei',
+    owner: 'Proprietar', add_access: '+ Adaugă acces',
+    no_tasks_here: 'Fără sarcini — adaugați prima',
+    priority_high: 'Înalt', priority_medium: 'Mediu', priority_low: 'Scăzut',
+    today: 'azi', days: 'z',
+  }
+};
+
+function t(key) { return (T[lang] && T[lang][key]) || T['ru'][key] || key; }
+
+function setLang(l) {
+  lang = l;
+  localStorage.setItem('crm_lang', l);
+  applyLang();
+  renderPage(currentPage);
+}
+
+function applyLang() {
+  // Login screen
+  const sub = document.getElementById('login-sub-text');
+  if(sub) sub.textContent = t('login_sub');
+  const nameLabel = document.getElementById('login-name-label');
+  if(nameLabel) nameLabel.textContent = t('your_name');
+  const namePh = document.getElementById('auth-email');
+  if(namePh) namePh.placeholder = t('name_placeholder');
+  const passLabel = document.getElementById('login-pass-label');
+  if(passLabel) passLabel.textContent = t('password');
+  const loginBtn = document.getElementById('auth-btn');
+  if(loginBtn) loginBtn.textContent = t('login_btn');
+  // Sidebar nav
+  ['dashboard','pipeline','clients','expenses','tasks'].forEach(k => {
+    const el = document.getElementById('nav-'+k);
+    if(el) el.textContent = t(k);
+  });
+  const logoutEl = document.getElementById('nav-logout');
+  if(logoutEl) logoutEl.textContent = t('logout');
+  const connEl = document.getElementById('nav-connected');
+  if(connEl) connEl.textContent = t('connected');
+  const logoSub = document.getElementById('sb-logo-sub');
+  if(logoSub) logoSub.textContent = lang==='ro' ? 'CRM · Baza comună a echipei' : 'CRM · Общая база команды';
+  // Update page title
+  const pageTitleEl = document.getElementById('page-title');
+  if(pageTitleEl) {
+    const pgTitles={dashboard:t('dashboard_title'),pipeline:t('pipeline_title'),clients:t('clients_title'),expenses:t('expenses_title'),tasks:t('tasks_title')};
+    if(pgTitles[currentPage]) pageTitleEl.textContent = pgTitles[currentPage];
+  }
+  const subEl = document.getElementById('sb-subtitle');
+  if(subEl) subEl.textContent = t('subtitle');
+  // Update page title and actions if app is running
+  if(currentUser) {
+    const titles={dashboard:t('dashboard_title'),pipeline:t('pipeline_title'),clients:t('clients_title'),expenses:t('expenses_title'),tasks:t('tasks_title')};
+    const ptEl = document.getElementById('page-title');
+    if(ptEl && currentPage) ptEl.textContent = titles[currentPage]||'';
+    // Re-render current page to update all translated text
+    if(typeof renderPage === 'function') renderPage(currentPage);
+  }
+  // Lang buttons
+  document.querySelectorAll('.lang-btn').forEach(b => {
+    b.classList.toggle('active', b.dataset.lang === lang);
+  });
+}
 
 // ── AUTH ──────────────────────────────────────────────────────────────────────
 let currentUser = null;
@@ -471,59 +739,40 @@ function setAuthTab(tab, el) {
   document.getElementById('auth-btn').textContent = tab==='login' ? 'Войти' : 'Зарегистрироваться';
 }
 
-async function doAuth() {
-  const email = document.getElementById('auth-email').value.trim();
-  const pass  = document.getElementById('auth-pass').value;
-  if(!email||!pass){ showAuthErr('Заполни email и пароль'); return; }
-  const endpoint = authTab==='login' ? 'token?grant_type=password' : 'signup';
-  try {
-    const r = await fetch(`${SB_URL}/auth/v1/${endpoint}`, {
-      method:'POST',
-      headers:{'apikey':SB_KEY,'Content-Type':'application/json'},
-      body: JSON.stringify({email, password:pass})
-    });
-    const d = await r.json();
-    if(d.error || d.error_description) { showAuthErr(d.error_description||d.error); return; }
-    if(authTab==='signup' && !d.access_token) {
-      showAuthErr('Письмо подтверждения отправлено на '+email+'. Подтверди и войди.', true); return;
-    }
-    currentUser = d.user || d;
-    localStorage.setItem('sb_session', JSON.stringify({access_token:d.access_token, user:d.user||d}));
-    startApp();
-  } catch(e){ showAuthErr('Ошибка подключения'); }
-}
 
-function showAuthErr(msg, info=false) {
+
+function showAuthErr(msg) {
   const el = document.getElementById('auth-err');
-  el.textContent = msg; el.style.display='block';
-  el.style.background = info ? 'var(--accent-lt)' : 'var(--red-lt)';
-  el.style.color = info ? 'var(--accent)' : 'var(--red)';
+  if(el) { el.textContent = msg; el.style.display = 'block'; }
 }
 
-function doLogout() {
-  localStorage.removeItem('sb_session');
-  currentUser=null;
-  document.getElementById('app').style.display='none';
-  document.getElementById('login-screen').style.display='flex';
-}
-
-function startApp() {
-  document.getElementById('login-screen').style.display='none';
-  document.getElementById('app').style.display='flex';
-  document.getElementById('sb-user-email').textContent = currentUser?.name || currentUser?.email || '—';
-  // defer loadAll so api object is initialized first
-  setTimeout(loadAll, 0);
-}
-
-// Simple team login
-const TEAM_PASSWORD = 'material2025';
+// ── USERS — индивидуальные логины ─────────────────────────────────────────────
+// admin = видит всё; manager = только свои проекты
+const USERS = {
+  'denis':        { name: 'Денис',           password: 'Denis2025!',       role: 'admin'   },
+  'irina_b':      { name: 'Ирина Безнос',    password: 'IrinaB2025!',      role: 'admin'   },
+  'oksana':       { name: 'Оксана',          password: 'Oksana2025!',      role: 'manager' },
+  'irina_g':      { name: 'Ирина Ганган',    password: 'IrinaG2025!',      role: 'manager' },
+  'irina_n':      { name: 'Ирина Негру',     password: 'IrinaN2025!',      role: 'manager' },
+  'igor':         { name: 'Игорь',           password: 'Igor2025!',        role: 'manager' },
+  'sasha':        { name: 'Саша',            password: 'Sasha2025!',       role: 'manager' },
+};
 
 function doAuth() {
-  const name = document.getElementById('auth-email').value.trim();
+  const login = document.getElementById('auth-email').value.trim().toLowerCase().replace(/\s+/g,'_');
   const pass  = document.getElementById('auth-pass').value;
-  if(!name){ showAuthErr('Введи своё имя'); return; }
-  if(pass !== TEAM_PASSWORD){ showAuthErr('Неверный пароль команды'); return; }
-  currentUser = { email: name, name };
+  if(!login){ showAuthErr('Введи логин'); return; }
+  // Поиск пользователя по логину или по имени (без учёта регистра)
+  let found = USERS[login];
+  if(!found) {
+    // Пробуем найти по имени
+    found = Object.values(USERS).find(u => u.name.toLowerCase() === login.replace(/_/g,' '));
+  }
+  if(!found || found.password !== pass){
+    showAuthErr('Неверный логин или пароль');
+    return;
+  }
+  currentUser = { email: login, name: found.name, role: found.role };
   localStorage.setItem('sb_session', JSON.stringify({ user: currentUser }));
   startApp();
 }
@@ -570,17 +819,54 @@ const api = {
   delete: (t,id)    => sbReq('DELETE', `/rest/v1/${t}?id=eq.${id}`),
 };
 
+function sanitizeFileName(name) {
+  // Транслитерация кириллицы + замена пробелов и спецсимволов
+  const cyrillic = {
+    'а':'a','б':'b','в':'v','г':'g','д':'d','е':'e','ё':'yo','ж':'zh','з':'z','и':'i','й':'j',
+    'к':'k','л':'l','м':'m','н':'n','о':'o','п':'p','р':'r','с':'s','т':'t','у':'u','ф':'f',
+    'х':'kh','ц':'ts','ч':'ch','ш':'sh','щ':'sch','ъ':'','ы':'y','ь':'','э':'e','ю':'yu','я':'ya',
+    'А':'A','Б':'B','В':'V','Г':'G','Д':'D','Е':'E','Ё':'Yo','Ж':'Zh','З':'Z','И':'I','Й':'J',
+    'К':'K','Л':'L','М':'M','Н':'N','О':'O','П':'P','Р':'R','С':'S','Т':'T','У':'U','Ф':'F',
+    'Х':'Kh','Ц':'Ts','Ч':'Ch','Ш':'Sh','Щ':'Sch','Ъ':'','Ы':'Y','Ь':'','Э':'E','Ю':'Yu','Я':'Ya'
+  };
+  const ext = name.includes('.') ? name.split('.').pop() : '';
+  const base = ext ? name.slice(0, -(ext.length+1)) : name;
+  const transliterated = [...base].map(c => cyrillic[c] || c).join('');
+  const safe = transliterated.replace(/[^a-zA-Z0-9._-]/g, '_').replace(/__+/g,'_').replace(/^_|_$/g,'');
+  return ext ? `${safe || 'file'}.${ext}` : (safe || 'file');
+}
+
 async function uploadFile(projectId, file) {
-  const session = JSON.parse(localStorage.getItem('sb_session')||'{}');
-  const token   = session.access_token || SB_KEY;
-  const path    = `${projectId}/${Date.now()}_${file.name}`;
-  const r = await fetch(`${SB_URL}/storage/v1/object/documents/${path}`, {
-    method:'POST',
-    headers:{'apikey':SB_KEY,'Authorization':`Bearer ${token}`,'Content-Type':file.type},
-    body: file
-  });
-  if(!r.ok) throw new Error('Upload failed');
-  return path;
+  const safeName = sanitizeFileName(file.name);
+  const path = `${projectId}/${Date.now()}_${safeName}`;
+  const contentType = file.type || 'application/octet-stream';
+
+  // Retry до 3 раз
+  let lastErr;
+  for(let attempt = 1; attempt <= 3; attempt++) {
+    try {
+      // Сначала пробуем POST (создать новый), при конфликте — PUT (перезаписать)
+      const method = attempt > 1 ? 'PUT' : 'POST';
+      const pathWithAttempt = attempt > 1 ? `${projectId}/${Date.now()}_${safeName}` : path;
+      const r = await fetch(`${SB_URL}/storage/v1/object/documents/${pathWithAttempt}`, {
+        method,
+        headers:{
+          'apikey': SB_KEY,
+          'Authorization': `Bearer ${SB_KEY}`,
+          'Content-Type': contentType,
+          'x-upsert': 'true'
+        },
+        body: file
+      });
+      if(r.ok) return pathWithAttempt;
+      const errText = await r.text();
+      lastErr = new Error(`HTTP ${r.status}: ${errText}`);
+    } catch(e) {
+      lastErr = e;
+    }
+    if(attempt < 3) await new Promise(res => setTimeout(res, 1000 * attempt));
+  }
+  throw lastErr;
 }
 
 function getFileUrl(path) {
@@ -591,15 +877,16 @@ function getFileUrl(path) {
 let projects=[], clients=[], expenses=[], tasks=[], documents=[], projectAccess=[];
 let editingId=null, currentPage='dashboard', taskFilter='all';
 let pendingFiles=[], pendingExpFile=null;
+let activities=[];
 
 // ── HELPERS ───────────────────────────────────────────────────────────────────
-const DIR_L   = {floor:'Напольные',ceil:'Потолки',facade:'Фасады НВФ'};
+const DIR_L = () => ({floor:t('d_floor'),ceil:t('d_ceil'),facade:t('d_facade')});
 const DIR_TAG = {floor:'tag-floor',ceil:'tag-ceil',facade:'tag-facade'};
-const ST_L    = {new:'Новая заявка',qual:'Квалификация',kp:'КП / замер',neg:'Переговоры',work:'В работе',done:'Выиграно',lost:'Проигрыш'};
-const ST_CSS  = {new:'s-new',qual:'s-qual',kp:'s-kp',neg:'s-neg',work:'s-work',done:'s-done',lost:'s-lost'};
+const ST_L = () => ({new:t('s_new'),qual:t('s_qual'),kp:t('s_kp'),neg:t('s_neg'),done:t('s_done'),work:t('s_work'),completed:t('s_completed'),lost:t('s_lost')});
+const ST_CSS  = {new:'s-new',qual:'s-qual',kp:'s-kp',neg:'s-neg',done:'s-done',work:'s-work',completed:'s-completed',lost:'s-lost'};
 const EXP_L   = {mat:'Материалы',mont:'Монтаж',log:'Логистика',other:'Прочее'};
 const EXP_CSS = {mat:'tag-floor',mont:'tag-ceil',log:'tag-facade',other:'tag-priv'};
-const PRI_L   = {high:'Высокий',medium:'Средний',low:'Низкий'};
+const PRI_L = () => ({high:t('priority_high'),medium:t('priority_medium'),low:t('priority_low')});
 const CT_CSS  = {Архитектор:'tag-arch',Дизайнер:'tag-design',Застройщик:'tag-dev',Частник:'tag-priv',Прочее:'tag-priv'};
 
 const fmt   = n => Number(n||0).toLocaleString('ru-RU');
@@ -609,8 +896,8 @@ const fmtSz = b => b > 1048576 ? (b/1048576).toFixed(1)+' МБ' : (b/1024).toFix
 function projExp(pid)  { return expenses.filter(e=>e.project_id==pid).reduce((s,e)=>s+(+e.amount||0),0); }
 function projDocs(pid) { return documents.filter(d=>d.project_id==pid); }
 
-function stBadge(s) { return `<span class="status ${ST_CSS[s]||'s-new'}">${ST_L[s]||s}</span>`; }
-function dirTag(d)  { return `<span class="tag ${DIR_TAG[d]||''}">${DIR_L[d]||d}</span>`; }
+function stBadge(s) { return `<span class="status ${ST_CSS[s]||'s-new'}">${ST_L()[s]||s}</span>`; }
+function dirTag(d)  { return `<span class="tag ${DIR_TAG[d]||''}">${DIR_L()[d]||d}</span>`; }
 function ctTag(t)   { return `<span class="tag ${CT_CSS[t]||'tag-priv'}">${t||''}</span>`; }
 function expTag(t)  { return `<span class="tag ${EXP_CSS[t]||'tag-priv'}">${EXP_L[t]||t}</span>`; }
 
@@ -646,12 +933,18 @@ function toast(msg, ok=true) {
 // ── LOAD ──────────────────────────────────────────────────────────────────────
 async function loadAll() {
   try {
-    [projects, clients, expenses, tasks, documents] = await Promise.all([
-      api.get('projects'),
+    let projQuery = '';
+    // Менеджер видит только свои проекты
+    if(currentUser?.role === 'manager') {
+      projQuery = `manager=eq.${encodeURIComponent(currentUser.name)}`;
+    }
+    [projects, clients, expenses, tasks, documents, activities] = await Promise.all([
+      api.get('projects', projQuery),
       api.get('clients'),
       api.get('expenses'),
       api.get('tasks'),
       api.get('documents'),
+      api.get('activities').catch(()=>[]),
     ]);
     updateBadges(); renderPage(currentPage);
   } catch(e) {
@@ -660,8 +953,13 @@ async function loadAll() {
 }
 
 function updateBadges() {
-  document.getElementById('sb-pipeline-count').textContent = projects.filter(p=>!['done','lost'].includes(p.status)).length;
-  document.getElementById('sb-tasks-count').textContent = tasks.filter(t=>!t.done).length;
+  document.getElementById('sb-pipeline-count').textContent = projects.filter(p=>!['completed','lost'].includes(p.status)).length;
+  const openTasks = tasks.filter(t=>!t.done);
+  const today2 = new Date(); today2.setHours(0,0,0,0);
+  const overdue = openTasks.filter(t=>t.due_date && new Date(t.due_date)<today2).length;
+  const badge = document.getElementById('sb-tasks-count');
+  badge.textContent = overdue > 0 ? overdue+'!' : openTasks.length;
+  badge.style.background = overdue > 0 ? 'var(--red)' : 'var(--amber)';
 }
 
 // ── NAV ───────────────────────────────────────────────────────────────────────
@@ -669,17 +967,19 @@ function nav(page) {
   document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
   document.getElementById('panel-'+page).classList.add('active');
   document.querySelectorAll('.sb-item').forEach(i=>i.classList.remove('active'));
-  ['dashboard','pipeline','clients','expenses','tasks'].forEach((p,i)=>{ if(p===page) document.querySelectorAll('.sb-item')[i].classList.add('active'); });
+  ['dashboard','pipeline','clients','expenses','tasks','summary'].forEach((p,i)=>{ if(p===page) document.querySelectorAll('.sb-item')[i].classList.add('active'); });
   currentPage=page;
-  const titles={dashboard:'Дашборд',pipeline:'Воронка продаж',clients:'База клиентов',expenses:'Расходы по проектам',tasks:'Задачи команды'};
+  const titles={dashboard:t('dashboard_title'),pipeline:t('pipeline_title'),clients:t('clients_title'),expenses:t('expenses_title'),tasks:t('tasks_title'),summary:'Сводка дня'};
   document.getElementById('page-title').textContent=titles[page]||page;
   const actions={
-    pipeline:`<button class="btn btn-primary" onclick="openProjectModal()">+ Новый проект</button>`,
-    clients: `<button class="btn btn-primary" onclick="openClientModal()">+ Новый клиент</button>`,
-    expenses:`<button class="btn btn-primary" onclick="openExpenseModal()">+ Новый расход</button>`,
-    tasks:   `<button class="btn btn-primary" onclick="openTaskModal()">+ Новая задача</button>`,
+    pipeline:`<button class="btn btn-primary" onclick="openProjectModal()">${t('new_project')}</button>`,
+    clients: `<button class="btn btn-primary" onclick="openClientModal()">${t('new_client')}</button>`,
+    expenses:`<button class="btn btn-primary" onclick="openExpenseModal()">${t('new_expense')}</button>`,
+    tasks:   `<button class="btn btn-primary" onclick="openTaskModal()">${t('new_task')}</button>`,
+    summary: `<button class="btn btn-primary" onclick="openActivityModal()">+ Активность</button>`,
   };
   document.getElementById('topbar-actions').innerHTML=actions[page]||'';
+  applyLang();
   renderPage(page);
 }
 
@@ -689,15 +989,21 @@ function renderPage(page) {
   if(page==='clients')   renderClients();
   if(page==='expenses')  renderExpenses();
   if(page==='tasks')     renderTasks();
+  if(page==='summary')   { initSummaryDate(); renderSummary(); }
+}
+
+function initSummaryDate() {
+  const el = document.getElementById('summary-date');
+  if(el && !el.value) el.value = new Date().toISOString().slice(0,10);
 }
 
 // ── DASHBOARD ─────────────────────────────────────────────────────────────────
 function renderDashboard() {
-  const active   = projects.filter(p=>!['done','lost'].includes(p.status));
-  const won      = projects.filter(p=>p.status==='done');
+  const active   = projects.filter(p=>!['done','work','completed','lost'].includes(p.status));
+  const won      = projects.filter(p=>['done','work','completed'].includes(p.status));
   const sumActive= active.reduce((s,p)=>s+(+p.amount||0),0);
   const sumWon   = won.reduce((s,p)=>s+(+p.amount||0),0);
-  const closed   = projects.filter(p=>['done','lost'].includes(p.status)).length;
+  const closed   = projects.filter(p=>['done','work','completed','lost'].includes(p.status)).length;
   const conv     = closed>0 ? Math.round(won.length/closed*100) : 0;
   const totalExp = expenses.reduce((s,e)=>s+(+e.amount||0),0);
 
@@ -711,7 +1017,7 @@ function renderDashboard() {
     const ps  = active.filter(p=>p.dir===d);
     const sum = ps.reduce((s,p)=>s+(+p.amount||0),0);
     const pct = sumActive>0 ? Math.min(100,sum/sumActive*100) : 0;
-    return `<div class="stat-card"><div class="stat-val">${fmt(sum)} €</div><div class="stat-label">${DIR_L[d]} · ${ps.length} проектов</div><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div></div>`;
+    return `<div class="stat-card"><div class="stat-val">${fmt(sum)} €</div><div class="stat-label">${DIR_L()[d]} · ${ps.length} проектов</div><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div></div>`;
   }).join('');
 
   document.getElementById('dash-recent').innerHTML = [...projects].slice(0,6).map(p=>{
@@ -729,16 +1035,26 @@ function renderDashboard() {
 
 // ── PIPELINE ──────────────────────────────────────────────────────────────────
 function renderKanban() {
-  const stages=['new','qual','kp','neg','work','done','lost'];
+  const stages=['new','qual','kp','neg','done','work','completed','lost'];
+  const mf = document.getElementById('pipeline-manager-filter')?.value||'';
+  const filtered = mf ? projects.filter(p=>p.manager===mf) : projects;
   document.getElementById('kanban-board').innerHTML = stages.map(s=>{
-    const cards=projects.filter(p=>p.status===s);
-    return `<div class="kanban-col">
-      <div class="kanban-col-header"><span class="kanban-col-title">${ST_L[s]}</span><span class="kanban-col-count">${cards.length}</span></div>
+    const cards=filtered.filter(p=>p.status===s);
+    return `<div class="kanban-col"
+      ondragover="dragOver(event)"
+      ondragenter="dragEnter(event,this)"
+      ondragleave="dragLeave(event,this)"
+      ondrop="dropCard(event,'${s}')">
+      <div class="kanban-col-header"><span class="kanban-col-title">${ST_L()[s]}</span><span class="kanban-col-count">${cards.length}</span></div>
       ${cards.map(p=>{
         const exp=projExp(p.id);
         const bpct=p.budget?Math.min(150,exp/p.budget*100):0;
         const bcls=bpct>=100?'over':bpct>=75?'warn':'';
-        return `<div class="kanban-card" onclick="openProjectModal(${p.id})">
+        return `<div class="kanban-card" 
+            draggable="true"
+            ondragstart="dragStart(event,${p.id},event)"
+            ondragend="dragEnd(event)"
+            onclick="cardClick(event,${p.id})">
           <div class="kc-name">${p.name}</div>
           <div class="kc-client">${p.client||''}</div>
           <div class="kc-meta">${dirTag(p.dir)}<span class="kc-amount">${p.amount?fmt(p.amount)+' €':''}</span></div>
@@ -751,7 +1067,9 @@ function renderKanban() {
 }
 
 function renderPipelineTable() {
-  document.getElementById('pipeline-tbody').innerHTML = projects.map(p=>{
+  const mf = document.getElementById('pipeline-manager-filter')?.value||'';
+  const filtered = mf ? projects.filter(p=>p.manager===mf) : projects;
+  document.getElementById('pipeline-tbody').innerHTML = filtered.map(p=>{
     const exp=projExp(p.id);
     const mar=(p.amount||0)-exp;
     return `<tr>
@@ -819,10 +1137,15 @@ function renderExpenses() {
 function setTaskFilter(f,el){
   taskFilter=f;
   document.querySelectorAll('#panel-tasks .tab-btn').forEach(b=>b.classList.remove('active'));
-  el.classList.add('active'); renderTasks();
+  el.classList.add('active');
+  document.getElementById('employee-report').style.display = f==='report' ? '' : 'none';
+  document.getElementById('tasks-list').style.display = f==='report' ? 'none' : '';
+  if(f==='report') renderEmployeeReport(); else renderTasks();
 }
 function renderTasks(){
+  const ownerFilter = document.getElementById('owner-filter')?.value||'';
   let ts=[...tasks];
+  if(ownerFilter) ts=ts.filter(t=>t.owner===ownerFilter);
   if(taskFilter==='open') ts=ts.filter(t=>!t.done);
   if(taskFilter==='high') ts=ts.filter(t=>t.priority==='high'&&!t.done);
   ts.sort((a,b)=>{if(a.done!==b.done)return a.done?1:-1;const o={high:0,medium:1,low:2};return(o[a.priority]||1)-(o[b.priority]||1);});
@@ -830,11 +1153,21 @@ function renderTasks(){
   if(!ts.length){list.innerHTML=`<div class="empty"><div class="empty-icon">✅</div><div class="empty-text">Задач нет</div></div>`;return;}
   list.innerHTML=ts.map(t=>{
     const p=projects.find(x=>x.id==t.project_id);
-    return `<div class="task-item ${t.done?'done-task':''} task-priority-${t.priority}" onclick="openTaskModal(${t.id})">
+    const today = new Date(); today.setHours(0,0,0,0);
+    const due = t.due_date ? new Date(t.due_date) : null;
+    const diffDays = due ? Math.floor((due-today)/(1000*60*60*24)) : null;
+    const isOverdue = !t.done && due && diffDays < 0;
+    const isToday   = !t.done && due && diffDays === 0;
+    const isSoon    = !t.done && due && diffDays > 0 && diffDays <= 2;
+    const dlBadge   = isOverdue ? `<span class="deadline-badge dl-overdue">просрочено ${Math.abs(diffDays)}д</span>`
+                    : isToday   ? `<span class="deadline-badge dl-today">сегодня</span>`
+                    : isSoon    ? `<span class="deadline-badge dl-soon">через ${diffDays}д</span>` : '';
+    const extraCls  = isOverdue ? 'task-overdue' : isSoon||isToday ? 'task-urgent' : '';
+    return `<div class="task-item ${t.done?'done-task':''} task-priority-${t.priority} ${extraCls}" onclick="openTaskModal(${t.id})">
       <div class="task-check" onclick="event.stopPropagation();toggleTask(${t.id})">${t.done?'<svg width="10" height="10" fill="none" stroke="white" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>':''}</div>
       <div style="flex:1">
-        <div class="task-title">${t.name}</div>
-        <div class="task-meta">${t.owner||'—'}${p?' · '+p.name:''}${t.due_date?' · до '+fmtD(t.due_date):''} · <span class="priority-${t.priority}">${PRI_L[t.priority]||''}</span></div>
+        <div class="task-title">${t.name}${dlBadge}</div>
+        <div class="task-meta">${t.owner||'—'}${p?' · '+p.name:''}${t.due_date?' · до '+fmtD(t.due_date):''} · <span class="priority-${t.priority}">${PRI_L()[t.priority]||''}</span></div>
         ${t.description?`<div class="task-meta" style="margin-top:3px">${t.description}</div>`:''}
       </div>
     </div>`;
@@ -848,6 +1181,7 @@ function openProjectModal(id=null) {
   document.getElementById('btn-delete-project').style.display = id?'':'none';
   document.getElementById('access-section').style.display = id?'':'none';
   document.getElementById('docs-section').style.display = id?'':'none';
+  document.getElementById('project-tasks-section').style.display = id?'':'none';
   if(id) {
     const p=projects.find(x=>x.id===id);
     document.getElementById('p-name').value    = p.name||'';
@@ -864,6 +1198,7 @@ function openProjectModal(id=null) {
     document.getElementById('p-note').value    = p.note||'';
     renderAccessList(id);
     renderDocList(id);
+    renderProjectTasks(id);
   } else {
     ['p-name','p-client','p-amount','p-budget','p-due','p-note','p-address'].forEach(i=>document.getElementById(i).value='');
     document.getElementById('p-status').value='new';
@@ -885,12 +1220,18 @@ async function saveProject() {
     if(editingId){await api.update('projects',editingId,data);toast('Проект обновлён');}
     else{const r=await api.insert('projects',data);pid=r[0]?.id;toast('Проект добавлен');}
     // upload pending files
+    let uploadOk=0, uploadFail=[];
     for(const f of pendingFiles){
       try{
+        toast(`Загружаю ${f.name}...`);
         const path=await uploadFile(pid,f);
-        await api.insert('documents',{project_id:pid,name:f.name,file_path:path,file_size:f.size,uploaded_by:currentUser?.email||'—'});
-      }catch(e){toast('Ошибка загрузки файла: '+f.name,false);}
+        const originalName = f.name; // Сохраняем оригинальное имя для отображения
+        await api.insert('documents',{project_id:pid,name:originalName,file_path:path,file_size:f.size,uploaded_by:currentUser?.name||'—'});
+        uploadOk++;
+      }catch(e){uploadFail.push(f.name);}
     }
+    if(uploadFail.length) toast(`Не загружены: ${uploadFail.join(', ')}`,false);
+    else if(uploadOk>0) toast(`Загружено файлов: ${uploadOk} ✓`);
     closeModal('modal-project'); await loadAll();
   } catch(e){toast('Ошибка: '+e.message,false);}
 }
@@ -972,7 +1313,16 @@ async function deleteDoc(id){
 
 // Expense file
 let expFileObj = null;
-function handleExpFile(files){ expFileObj=files[0]; document.getElementById('exp-file-name').textContent=files[0]?'✓ '+files[0].name:''; }
+function handleExpFile(files){
+  expFileObj=files[0];
+  const el=document.getElementById('exp-file-name');
+  if(files[0]){
+    el.textContent='✓ '+files[0].name+' ('+fmtSz(files[0].size)+')';
+    el.style.color='var(--green)';
+  } else {
+    el.textContent='';
+  }
+}
 function handleExpDrop(e){ e.preventDefault(); handleExpFile(e.dataTransfer.files); e.target.classList.remove('drag'); }
 
 // ── CLIENT MODAL ──────────────────────────────────────────────────────────────
@@ -998,7 +1348,8 @@ function openExpenseModal(){
   editingId=null; expFileObj=null;
   document.getElementById('exp-file-name').textContent='';
   const sel=document.getElementById('e-project');
-  sel.innerHTML=projects.filter(p=>!['done','lost'].includes(p.status)).map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  // Показываем ВСЕ проекты (включая Выиграно/Завершён/Проигрыш)
+  sel.innerHTML=[...projects].sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(p=>`<option value="${p.id}">[${ST_L()[p.status]||p.status}] ${p.name}</option>`).join('');
   document.getElementById('e-date').value=new Date().toISOString().split('T')[0];
   ['e-name','e-supplier','e-doc'].forEach(i=>document.getElementById(i).value='');
   document.getElementById('e-amount').value='';
@@ -1014,8 +1365,12 @@ async function saveExpense(){
     const r=await api.insert('expenses',data);
     const eid=r[0]?.id;
     if(expFileObj && eid){
-      const path=await uploadFile(pid, expFileObj);
-      await api.insert('documents',{project_id:+pid,expense_id:eid,name:expFileObj.name,file_path:path,file_size:expFileObj.size,uploaded_by:currentUser?.email||'—'});
+      try{
+        toast(`Загружаю ${expFileObj.name}...`);
+        const path=await uploadFile(pid, expFileObj);
+        await api.insert('documents',{project_id:+pid,expense_id:eid,name:expFileObj.name,file_path:path,file_size:expFileObj.size,uploaded_by:currentUser?.name||'—'});
+        toast('Файл загружен ✓');
+      }catch(e){toast('Файл не загружен: '+e.message,false);}
     }
     toast('Расход добавлен');closeModal('modal-expense');await loadAll();
   }catch(e){toast('Ошибка: '+e.message,false);}
@@ -1028,7 +1383,7 @@ function openTaskModal(id=null){
   document.getElementById('mt-title').textContent=id?'Редактировать задачу':'Новая задача';
   document.getElementById('btn-delete-task').style.display=id?'':'none';
   const sel=document.getElementById('t-project');
-  sel.innerHTML='<option value="">— без проекта —</option>'+projects.filter(p=>!['done','lost'].includes(p.status)).map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  sel.innerHTML='<option value="">— без проекта —</option>'+[...projects].sort((a,b)=>a.name.localeCompare(b.name,'ru')).map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
   if(id){const t=tasks.find(x=>x.id===id);document.getElementById('t-name').value=t.name||'';document.getElementById('t-owner').value=t.owner||'Денис';document.getElementById('t-priority').value=t.priority||'medium';document.getElementById('t-project').value=t.project_id||'';document.getElementById('t-due').value=t.due_date||'';document.getElementById('t-desc').value=t.description||'';}
   else{['t-name','t-due','t-desc'].forEach(i=>document.getElementById(i).value='');document.getElementById('t-priority').value='medium';}
   openModal('modal-task');
@@ -1043,7 +1398,253 @@ async function saveTask(){
 async function toggleTask(id){const t=tasks.find(x=>x.id===id);if(!t)return;try{await api.update('tasks',id,{done:!t.done});await loadAll();}catch(e){toast('Ошибка',false);}}
 async function deleteTask(){if(!confirm('Удалить?'))return;try{await api.delete('tasks',editingId);toast('Удалена');closeModal('modal-task');await loadAll();}catch(e){toast('Ошибка',false);}}
 
+// ── SUMMARY ───────────────────────────────────────────────────────────────────
+const ACT_L = {call:'📞 Звонок',meet:'🤝 Встреча',kp:'📋 КП',design:'🎨 Дизайнер',arch:'🏗 Архитектор',pres:'💼 Презентация',other:'📌 Другое'};
+
+function renderSummary() {
+  const dateEl = document.getElementById('summary-date');
+  const manEl  = document.getElementById('summary-manager');
+  const day    = dateEl?.value || '';
+  const manFilter = manEl?.value || '';
+
+  const members = manFilter ? [manFilter] :
+    ['Денис','Ирина Безнос','Оксана','Ирина Ганган','Ирина Негру','Игорь','Саша'];
+
+  function sameDayProject(p) {
+    if(!day) return true;
+    return (p.created_at||'').startsWith(day) || (p.updated_at||'').startsWith(day);
+  }
+  function sameDayTask(tk) {
+    if(!day) return true;
+    return (tk.created_at||'').startsWith(day) || (tk.updated_at||'').startsWith(day) ||
+           (tk.done_at||'').startsWith(day);
+  }
+  function sameDayExp(e) {
+    if(!day) return true;
+    return (e.created_at||'').startsWith(day) || (e.date||'').startsWith(day);
+  }
+  function sameDayAct(a) {
+    if(!day) return true;
+    return (a.date||'').startsWith(day) || (a.created_at||'').startsWith(day);
+  }
+
+  const html = members.map(mgr => {
+    const myProj   = projects.filter(p => p.manager === mgr);
+    const newProj  = myProj.filter(p => sameDayProject(p) && p.status === 'new');
+    const movedP   = myProj.filter(p => sameDayProject(p) && p.status !== 'new');
+    const myTasks  = tasks.filter(t => t.owner === mgr);
+    const doneTasks= myTasks.filter(t => t.done && sameDayTask(t));
+    const overdue  = myTasks.filter(t => !t.done && t.due_date && t.due_date < (day || new Date().toISOString().slice(0,10)));
+    const myExp    = expenses.filter(e => sameDayExp(e) && myProj.some(p=>p.id===e.project_id));
+    const myActs   = activities.filter(a => a.manager === mgr && sameDayAct(a));
+    const totalInWonka = myProj.filter(p=>!['completed','lost'].includes(p.status)).length;
+
+    return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:16px 20px;margin-bottom:14px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:12px">
+        <div style="font-size:15px;font-weight:600">${mgr}</div>
+        <div style="font-size:12px;color:var(--text3)">В воронке: <b>${totalInWonka}</b></div>
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:8px;margin-bottom:12px">
+        <div style="background:var(--accent-lt);border-radius:var(--r);padding:10px 12px">
+          <div style="font-size:18px;font-weight:700;color:var(--accent)">${newProj.length}</div>
+          <div style="font-size:11px;color:var(--text2)">Новых заявок</div>
+        </div>
+        <div style="background:var(--green-lt);border-radius:var(--r);padding:10px 12px">
+          <div style="font-size:18px;font-weight:700;color:var(--green)">${movedP.length}</div>
+          <div style="font-size:11px;color:var(--text2)">Движений по воронке</div>
+        </div>
+        <div style="background:var(--green-lt);border-radius:var(--r);padding:10px 12px">
+          <div style="font-size:18px;font-weight:700;color:var(--green)">${doneTasks.length}</div>
+          <div style="font-size:11px;color:var(--text2)">Задач закрыто</div>
+        </div>
+        <div style="background:${overdue.length?'var(--red-lt)':'var(--border)'};border-radius:var(--r);padding:10px 12px">
+          <div style="font-size:18px;font-weight:700;color:${overdue.length?'var(--red)':'var(--text3)'}">${overdue.length}</div>
+          <div style="font-size:11px;color:var(--text2)">Просрочено задач</div>
+        </div>
+        <div style="background:var(--amber-lt);border-radius:var(--r);padding:10px 12px">
+          <div style="font-size:18px;font-weight:700;color:var(--amber)">${myExp.length}</div>
+          <div style="font-size:11px;color:var(--text2)">Расходов внесено</div>
+        </div>
+        <div style="background:var(--purple-lt);border-radius:var(--r);padding:10px 12px">
+          <div style="font-size:18px;font-weight:700;color:var(--purple)">${myActs.length}</div>
+          <div style="font-size:11px;color:var(--text2)">Активностей</div>
+        </div>
+      </div>
+      ${myActs.length ? `<div style="font-size:12px;color:var(--text2);font-weight:500;margin-bottom:6px">Активности:</div>
+      ${myActs.map(a=>`<div style="display:flex;gap:8px;align-items:flex-start;padding:5px 0;border-top:1px solid var(--border);font-size:12px">
+        <span>${ACT_L[a.type]||a.type}</span>
+        ${a.contact?`<span style="color:var(--text2)">${a.contact}</span>`:''}
+        ${a.project_id?`<span style="color:var(--accent)">${projects.find(p=>p.id==a.project_id)?.name||''}</span>`:''}
+        ${a.note?`<span style="color:var(--text3)">— ${a.note}</span>`:''}
+      </div>`).join('')}` : ''}
+    </div>`;
+  }).join('');
+
+  document.getElementById('summary-content').innerHTML = html || '<div style="color:var(--text3);padding:20px">Нет данных</div>';
+}
+
+function openActivityModal() {
+  const today = new Date().toISOString().slice(0,10);
+  document.getElementById('act-date').value = today;
+  document.getElementById('act-type').value = 'call';
+  document.getElementById('act-contact').value = '';
+  document.getElementById('act-note').value = '';
+  const sel = document.getElementById('act-project');
+  sel.innerHTML = '<option value="">— без проекта —</option>' +
+    [...projects].sort((a,b)=>a.name.localeCompare(b.name,'ru'))
+      .map(p=>`<option value="${p.id}">${p.name}</option>`).join('');
+  openModal('modal-activity');
+}
+
+async function saveActivity() {
+  const data = {
+    manager: currentUser.name,
+    type:    document.getElementById('act-type').value,
+    contact: document.getElementById('act-contact').value.trim(),
+    project_id: document.getElementById('act-project').value || null,
+    note:    document.getElementById('act-note').value.trim(),
+    date:    document.getElementById('act-date').value,
+  };
+  try {
+    await api.insert('activities', data);
+    toast('Активность сохранена');
+    closeModal('modal-activity');
+    await loadAll();
+    if(currentPage==='summary') renderSummary();
+  } catch(e) {
+    toast('Ошибка: '+e.message, false);
+  }
+}
+
 // ── UTILS ─────────────────────────────────────────────────────────────────────
+function renderProjectTasks(pid) {
+  const ptasks = tasks.filter(t=>t.project_id==pid);
+  const today = new Date(); today.setHours(0,0,0,0);
+  const list = document.getElementById('project-tasks-list');
+  if(!ptasks.length){ list.innerHTML='<div style="font-size:12px;color:var(--text3);padding:6px 0">Задач нет — добавьте первую</div>'; return; }
+  list.innerHTML = ptasks.map(t=>{
+    const due = t.due_date ? new Date(t.due_date) : null;
+    const diff = due ? Math.floor((due-today)/(1000*60*60*24)) : null;
+    const overdue = !t.done && due && diff < 0;
+    const dlBadge = overdue ? `<span class="deadline-badge dl-overdue">${Math.abs(diff)}д просрочено</span>` : t.due_date ? `<span style="font-size:11px;color:var(--text3)"> · до ${fmtD(t.due_date)}</span>` : '';
+    return `<div style="display:flex;align-items:center;gap:8px;padding:7px 0;border-bottom:0.5px solid var(--border);font-size:13px">
+      <div onclick="toggleTask(${t.id})" style="width:14px;height:14px;border:1.5px solid var(--border2);border-radius:3px;flex-shrink:0;cursor:pointer;display:flex;align-items:center;justify-content:center;${t.done?'background:var(--green);border-color:var(--green)':''}">
+        ${t.done?'<svg width="9" height="9" fill="none" stroke="white" stroke-width="2.5" viewBox="0 0 24 24"><polyline points="20 6 9 17 4 12"/></svg>':''}
+      </div>
+      <div style="flex:1;${t.done?'text-decoration:line-through;color:var(--text3)':''}">
+        ${t.name}${dlBadge}
+        <span style="font-size:11px;color:var(--text3);margin-left:4px">${t.owner||''}</span>
+      </div>
+      <span class="priority-${t.priority}" style="font-size:11px">${PRI_L()[t.priority]}</span>
+    </div>`;
+  }).join('');
+}
+
+function addTaskFromProject() {
+  const pid = editingId;
+  closeModal('modal-project');
+  openTaskModal();
+  setTimeout(()=>{
+    if(pid){ document.getElementById('t-project').value = pid; }
+  }, 100);
+}
+
+function renderEmployeeReport() {
+  const members = ['Денис','Ирина Безнос','Оксана','Ирина Ганган','Ирина Негру','Игорь','Саша'];
+  const today = new Date(); today.setHours(0,0,0,0);
+  const report = document.getElementById('employee-report');
+  report.innerHTML = members.map(m=>{
+    const mt = tasks.filter(t=>t.owner===m);
+    const total    = mt.length;
+    const done     = mt.filter(t=>t.done).length;
+    const open     = mt.filter(t=>!t.done).length;
+    const overdue  = mt.filter(t=>!t.done&&t.due_date&&new Date(t.due_date)<today).length;
+    const high     = mt.filter(t=>!t.done&&t.priority==='high').length;
+    if(!total) return '';
+    return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:14px 16px;margin-bottom:10px">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px">
+        <div style="font-size:14px;font-weight:500;color:var(--text)">${m}</div>
+        ${overdue>0?`<span class="deadline-badge dl-overdue">${overdue} просрочено</span>`:''}
+      </div>
+      <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">
+        <div style="background:var(--bg);border-radius:var(--r);padding:8px;text-align:center">
+          <div style="font-size:18px;font-weight:500;color:var(--text)">${total}</div>
+          <div style="font-size:11px;color:var(--text3)">всего</div>
+        </div>
+        <div style="background:var(--bg);border-radius:var(--r);padding:8px;text-align:center">
+          <div style="font-size:18px;font-weight:500;color:var(--green)">${done}</div>
+          <div style="font-size:11px;color:var(--text3)">выполнено</div>
+        </div>
+        <div style="background:var(--bg);border-radius:var(--r);padding:8px;text-align:center">
+          <div style="font-size:18px;font-weight:500;color:var(--accent)">${open}</div>
+          <div style="font-size:11px;color:var(--text3)">открытых</div>
+        </div>
+        <div style="background:var(--bg);border-radius:var(--r);padding:8px;text-align:center">
+          <div style="font-size:18px;font-weight:500;color:${high>0?'var(--red)':'var(--text3)'}">${high}</div>
+          <div style="font-size:11px;color:var(--text3)">срочных</div>
+        </div>
+      </div>
+      <div style="margin-top:10px">
+        ${mt.filter(t=>!t.done).slice(0,3).map(t=>{
+          const due=t.due_date?new Date(t.due_date):null;
+          const diff=due?Math.floor((due-today)/(1000*60*60*24)):null;
+          const od=due&&diff<0;
+          return `<div style="display:flex;align-items:center;gap:6px;padding:5px 0;border-top:0.5px solid var(--border);font-size:12px;color:${od?'var(--red)':'var(--text2)'}">
+            <i class="ti ti-circle" style="font-size:12px" aria-hidden="true"></i>
+            ${t.name}${t.due_date?` · до ${fmtD(t.due_date)}`:''}
+          </div>`;
+        }).join('')}
+        ${open>3?`<div style="font-size:11px;color:var(--text3);margin-top:4px">+${open-3} ещё</div>`:''}
+      </div>
+    </div>`;
+  }).filter(Boolean).join('') || '<div class="empty"><div class="empty-icon">👥</div><div class="empty-text">Нет задач</div></div>';
+}
+
+let draggedId = null;
+
+let dragStartX = 0, dragStartY = 0;
+function dragStart(e, id) {
+  draggedId = id;
+  dragStartX = e.clientX;
+  dragStartY = e.clientY;
+  setTimeout(()=>{ if(e.target) e.target.classList.add('dragging'); }, 0);
+}
+function cardClick(e, id) {
+  const dx = Math.abs(e.clientX - dragStartX);
+  const dy = Math.abs(e.clientY - dragStartY);
+  if(dx < 5 && dy < 5) openProjectModal(id);
+}
+function dragEnd(e) {
+  e.target.classList.remove('dragging');
+}
+function dragOver(e) {
+  e.preventDefault();
+}
+function dragEnter(e, col) {
+  e.preventDefault();
+  col.classList.add('drag-over');
+}
+function dragLeave(e, col) {
+  if(!col.contains(e.relatedTarget)) col.classList.remove('drag-over');
+}
+async function dropCard(e, newStatus) {
+  e.preventDefault();
+  e.stopPropagation();
+  document.querySelectorAll('.kanban-col').forEach(c=>c.classList.remove('drag-over'));
+  const id = draggedId;
+  draggedId = null;
+  if(!id) return;
+  const proj = projects.find(p=>p.id===id);
+  if(proj && proj.status === newStatus) return;
+  try {
+    await api.update('projects', id, {status: newStatus});
+    toast('Статус обновлён → ' + (ST_L()[newStatus]||newStatus));
+    await loadAll();
+  } catch(err) {
+    toast('Ошибка: '+err.message, false);
+  }
+}
+
 function toggleSidebar() {
   document.getElementById('sidebar').classList.toggle('open');
   document.getElementById('sidebar-overlay').classList.toggle('open');
@@ -1059,6 +1660,33 @@ function openModal(id){document.getElementById(id).classList.add('open');}
 function closeModal(id){document.getElementById(id).classList.remove('open');editingId=null;pendingFiles=[];expFileObj=null;}
 document.querySelectorAll('.modal-overlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)o.classList.remove('open');}));
 document.getElementById('auth-pass').addEventListener('keydown',e=>{if(e.key==='Enter')doAuth();});
+
+function startApp() {
+  document.getElementById('login-screen').style.display='none';
+  document.getElementById('app').style.display='flex';
+  const userLabel = currentUser?.name || currentUser?.email || '—';
+  const roleLabel = currentUser?.role === 'admin' ? ' · директор' : ' · менеджер';
+  document.getElementById('sb-user-email').textContent = userLabel + roleLabel;
+  // Если менеджер — скрываем некоторые поля (доступ к проекту)
+  if(currentUser?.role !== 'admin') {
+    document.getElementById('access-section') && (document.getElementById('access-section').style.display = 'none');
+  }
+  applyLang();
+  setTimeout(loadAll, 0);
+}
+
+// Check existing session
+(function(){
+  try {
+    if(new URLSearchParams(window.location.search).get('logout')==='1') {
+      localStorage.removeItem('sb_session');
+      window.history.replaceState({}, '', window.location.pathname);
+      return;
+    }
+    const s = JSON.parse(localStorage.getItem('sb_session'));
+    if(s?.user?.name) { currentUser = s.user; startApp(); }
+  } catch(e){}
+})();
 </script>
 </body>
 </html>
