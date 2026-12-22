@@ -312,12 +312,13 @@
             <div class="tab-btn active" onclick="setPipelineView('kanban',this)">Воронка</div>
             <div class="tab-btn" onclick="setPipelineView('table',this)">Таблица</div>
           </div>
-          <select id="pipeline-manager-filter" onchange="renderPage('pipeline')" style="font-size:13px;padding:6px 10px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface);max-width:180px">
+          <select id="pipeline-manager-filter" hidden onchange="renderPage('pipeline')" style="font-size:13px;padding:6px 10px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface);max-width:180px">
             <option value="">Все менеджеры</option>
             <option>Денис</option><option>Ирина Безнос</option><option>Оксана</option>
             <option>Ирина Ганган</option><option>Ирина Негру</option><option>Игорь</option><option>Саша</option>
           </select>
         </div>
+        <div id="pipeline-chips" style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:14px"></div>
         <div id="kanban-view"><div class="kanban" id="kanban-board"></div></div>
         <div id="table-view" style="display:none">
           <div class="table-wrap"><table><thead><tr><th>Проект</th><th>Клиент</th><th>Направление</th><th>Менеджер</th><th>Сумма €</th><th>Бюджет €</th><th>Расходы €</th><th>Статус</th><th></th></tr></thead><tbody id="pipeline-tbody"></tbody></table></div>
@@ -1082,7 +1083,32 @@ function renderDashboard() {
 }
 
 // ── PIPELINE ──────────────────────────────────────────────────────────────────
+function setPipelineManager(m) {
+  const sel = document.getElementById('pipeline-manager-filter');
+  if(sel) sel.value = m;
+  renderPage('pipeline');
+}
+
+function renderPipelineChips() {
+  const box = document.getElementById('pipeline-chips');
+  if(!box) return;
+  if(currentUser?.role === 'manager') { box.style.display='none'; return; }
+  box.style.display = 'flex';
+  const cur = document.getElementById('pipeline-manager-filter')?.value || '';
+  const CLOSED = ['done','work','completed','lost'];
+  const names = ['Денис','Ирина Безнос','Оксана','Ирина Ганган','Ирина Негру','Игорь','Саша'];
+  const extra = [...new Set(projects.map(p=>p.manager).filter(m=>m && !names.includes(m)))];
+  const chip = (label, val, n) => {
+    const on = cur === val;
+    return `<button class="btn btn-sm" onclick="setPipelineManager('${val}')" style="${on?'background:var(--accent);color:#fff;border-color:var(--accent)':''}">${label} <span style="opacity:.7;font-weight:400">${n}</span></button>`;
+  };
+  const open = list => list.filter(p=>!CLOSED.includes(p.status)).length;
+  box.innerHTML = chip('Все', '', open(projects)) +
+    [...names, ...extra].filter(m=>projects.some(p=>p.manager===m)).map(m=>chip(m, m, open(projects.filter(p=>p.manager===m)))).join('');
+}
+
 function renderKanban() {
+  renderPipelineChips();
   const stages=['new','qual','kp','neg','done','work','completed','lost'];
   const mf = document.getElementById('pipeline-manager-filter')?.value||'';
   const filtered = mf ? projects.filter(p=>p.manager===mf) : projects;
@@ -1105,6 +1131,7 @@ function renderKanban() {
             onclick="cardClick(event,${p.id})">
           <div class="kc-name">${p.name}</div>
           <div class="kc-client">${p.client||''}</div>
+          ${p.manager?`<div style="font-size:11px;color:var(--accent);margin-bottom:4px">👤 ${p.manager}</div>`:''}
           <div class="kc-meta">${dirTag(p.dir)}<span class="kc-amount">${p.amount?fmt(p.amount)+' €':''}</span></div>
           ${p.budget?`<div class="kc-budget-mini"><div class="kc-budget-fill ${bcls}" style="width:${Math.min(100,bpct)}%"></div></div>`:''}
         </div>`;
