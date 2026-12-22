@@ -289,8 +289,20 @@
     </div>
     <div id="content">
       <div class="panel active" id="panel-dashboard">
+        <div id="dash-filter-wrap" style="display:flex;align-items:center;gap:10px;margin-bottom:16px;flex-wrap:wrap">
+          <label style="font-size:13px;color:var(--text2)">Показать:</label>
+          <select id="dash-manager" onchange="renderDashboard()" style="font-size:13px;padding:6px 10px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface);max-width:200px">
+            <option value="">Все менеджеры</option>
+            <option>Денис</option><option>Ирина Безнос</option><option>Оксана</option>
+            <option>Ирина Ганган</option><option>Ирина Негру</option><option>Игорь</option><option>Саша</option>
+          </select>
+        </div>
         <div class="stat-grid" id="stat-grid"><div class="loading" style="grid-column:span 4">Загрузка...</div></div>
         <div class="dir-stats" id="dir-stats"></div>
+        <div id="dash-managers-wrap">
+          <div class="section-title">По менеджерам</div>
+          <div class="table-wrap" style="margin-bottom:24px"><table><thead><tr><th>Менеджер</th><th>В воронке</th><th>Сумма в воронке</th><th>Выиграно</th><th>Сумма выиграно</th><th>Отказов</th><th>Конверсия</th><th>Расходы</th></tr></thead><tbody id="dash-managers"></tbody></table></div>
+        </div>
         <div class="section-title">Последние проекты</div>
         <div class="table-wrap"><table><thead><tr><th>Проект</th><th>Клиент</th><th>Направление</th><th>Бюджет</th><th>Факт расходов</th><th>Статус</th></tr></thead><tbody id="dash-recent"></tbody></table></div>
       </div>
@@ -999,28 +1011,64 @@ function initSummaryDate() {
 
 // ── DASHBOARD ─────────────────────────────────────────────────────────────────
 function renderDashboard() {
-  const active   = projects.filter(p=>!['done','work','completed','lost'].includes(p.status));
-  const won      = projects.filter(p=>['done','work','completed'].includes(p.status));
-  const sumActive= active.reduce((s,p)=>s+(+p.amount||0),0);
-  const sumWon   = won.reduce((s,p)=>s+(+p.amount||0),0);
-  const closed   = projects.filter(p=>['done','work','completed','lost'].includes(p.status)).length;
-  const conv     = closed>0 ? Math.round(won.length/closed*100) : 0;
-  const totalExp = expenses.reduce((s,e)=>s+(+e.amount||0),0);
+  const mf = document.getElementById('dash-manager')?.value || '';
+  // менеджер видит только себя — фильтр ему не нужен
+  const fw = document.getElementById('dash-filter-wrap');
+  if(fw) fw.style.display = currentUser?.role==='manager' ? 'none' : 'flex';
+  const allProj = projects;
+  const projs   = mf ? allProj.filter(p=>p.manager===mf) : allProj;
+  const ids     = new Set(projs.map(p=>p.id));
+  const exps    = mf ? expenses.filter(e=>ids.has(e.project_id)) : expenses;
+
+  const WON = ['done','work','completed'], CLOSED = ['done','work','completed','lost'];
+  const calc = list => {
+    const active = list.filter(p=>!CLOSED.includes(p.status));
+    const won    = list.filter(p=>WON.includes(p.status));
+    const lost   = list.filter(p=>p.status==='lost');
+    const closed = won.length + lost.length;
+    return { active, won, lost,
+      sumActive: active.reduce((s,p)=>s+(+p.amount||0),0),
+      sumWon:    won.reduce((s,p)=>s+(+p.amount||0),0),
+      conv: closed>0 ? Math.round(won.length/closed*100) : 0 };
+  };
+  const c = calc(projs);
+  const totalExp = exps.reduce((s,e)=>s+(+e.amount||0),0);
 
   document.getElementById('stat-grid').innerHTML = `
-    <div class="stat-card"><div class="stat-val">${active.length}</div><div class="stat-label">Проектов в воронке</div></div>
-    <div class="stat-card"><div class="stat-val">${fmt(sumActive)} €</div><div class="stat-label">Сумма активных сделок</div></div>
+    <div class="stat-card"><div class="stat-val">${c.active.length}</div><div class="stat-label">Проектов в воронке</div></div>
+    <div class="stat-card"><div class="stat-val">${fmt(c.sumActive)} €</div><div class="stat-label">Сумма активных сделок</div></div>
     <div class="stat-card"><div class="stat-val">${fmt(totalExp)} €</div><div class="stat-label">Расходов всего</div></div>
-    <div class="stat-card"><div class="stat-val">${conv}%</div><div class="stat-label">Конверсия</div></div>`;
+    <div class="stat-card"><div class="stat-val">${c.conv}%</div><div class="stat-label">Конверсия</div></div>`;
 
   document.getElementById('dir-stats').innerHTML = ['floor','ceil','facade'].map(d=>{
-    const ps  = active.filter(p=>p.dir===d);
+    const ps  = c.active.filter(p=>p.dir===d);
     const sum = ps.reduce((s,p)=>s+(+p.amount||0),0);
-    const pct = sumActive>0 ? Math.min(100,sum/sumActive*100) : 0;
+    const pct = c.sumActive>0 ? Math.min(100,sum/c.sumActive*100) : 0;
     return `<div class="stat-card"><div class="stat-val">${fmt(sum)} €</div><div class="stat-label">${DIR_L()[d]} · ${ps.length} проектов</div><div class="progress-bar"><div class="progress-fill" style="width:${pct}%"></div></div></div>`;
   }).join('');
 
-  document.getElementById('dash-recent').innerHTML = [...projects].slice(0,6).map(p=>{
+  // таблица сравнения менеджеров (только когда выбраны «Все» и пользователь — директор)
+  const mw = document.getElementById('dash-managers-wrap');
+  if(mw) mw.style.display = (!mf && currentUser?.role!=='manager') ? 'block' : 'none';
+  const tb = document.getElementById('dash-managers');
+  if(tb && !mf) {
+    const names = ['Денис','Ирина Безнос','Оксана','Ирина Ганган','Ирина Негру','Игорь','Саша'];
+    const extra = [...new Set(allProj.map(p=>p.manager).filter(m=>m && !names.includes(m)))];
+    tb.innerHTML = [...names, ...extra].map(m=>{
+      const list = allProj.filter(p=>p.manager===m);
+      if(!list.length) return '';
+      const k = calc(list);
+      const pids = new Set(list.map(p=>p.id));
+      const ex = expenses.filter(e=>pids.has(e.project_id)).reduce((s,e)=>s+(+e.amount||0),0);
+      return `<tr onclick="document.getElementById('dash-manager').value='${m}';renderDashboard()" style="cursor:pointer">
+        <td><div class="td-name">${m}</div></td>
+        <td>${k.active.length}</td><td class="td-amount">${fmt(k.sumActive)} €</td>
+        <td>${k.won.length}</td><td class="td-amount">${fmt(k.sumWon)} €</td>
+        <td>${k.lost.length}</td><td>${k.conv}%</td><td class="td-amount">${fmt(ex)} €</td></tr>`;
+    }).join('') || '<tr><td colspan="8" style="color:var(--text3);padding:14px">Нет данных</td></tr>';
+  }
+
+  document.getElementById('dash-recent').innerHTML = [...projs].slice(0,6).map(p=>{
     const exp = projExp(p.id);
     return `<tr onclick="openProjectModal(${p.id})" style="cursor:pointer">
       <td><div class="td-name">${p.name}</div><div class="td-sub">${p.manager||''}</div></td>
